@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from api.routes import router
+from agent.store import init_db
 from expert.knowledge_loader import load_knowledge_base
 import config
 
@@ -32,7 +33,9 @@ async def health_check():
 async def startup():
     os.makedirs(config.FAISS_INDEX_DIR, exist_ok=True)
     os.makedirs(config.UPLOAD_DIR, exist_ok=True)
-    os.makedirs(config.CHAT_HISTORY_DIR, exist_ok=True)
+
+    # 初始化 MySQL 表
+    init_db()
 
     # 自动加载预置知识库
     logger.info("正在加载预置知识库...")
