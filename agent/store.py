@@ -1,7 +1,7 @@
 """MySQL 对话历史存储。
 
 使用 pymysql 连接 MySQL，每个 session_id 对应一个 MySQLChatMessageHistory 实例。
-启动时调用 init_db() 自动建表。
+启动时调用 init_db() 自动建表。  这是一个新增的模块，专门负责与 MySQL 交互，实现对话历史的持久化存储和管理。
 """
 
 from __future__ import annotations
