@@ -1,21 +1,20 @@
 """Agent 核心：组装 LLM + Tools + Memory，根据用户意图自动路由。
 
-对话历史通过 FileChatMessageHistory 持久化到本地文件，
-每个 session_id 对应一个 JSON 文件，重启服务后记忆不丢失。
+对话历史通过 MySQLChatMessageHistory 持久化到 MySQL 数据库，
+每个 session_id 对应一张表中的多行记录，重启服务后记忆不丢失。
 传入 Agent 时只取最近 K 轮作为上下文窗口。
 """
 
 from __future__ import annotations
 
-import os
 from typing import AsyncIterator
 
-from langchain_community.chat_message_histories import FileChatMessageHistory
 from langchain_core.messages import HumanMessage, AIMessage
 from langgraph.prebuilt import create_react_agent
 
 from models.llm import get_llm
 from agent.tools import get_all_tools
+from agent.store import MySQLChatMessageHistory, list_sessions, delete_session
 from expert.profile import load_profile
 import config
 
@@ -33,13 +32,12 @@ def _get_system_prompt() -> str:
     return profile.persona + _TOOL_INSTRUCTIONS
 
 
-def _get_history(session_id: str) -> FileChatMessageHistory:
+def _get_history(session_id: str) -> MySQLChatMessageHistory:
     """获取指定会话的持久化历史记录。"""
-    file_path = os.path.join(config.CHAT_HISTORY_DIR, f"{session_id}.json")
-    return FileChatMessageHistory(file_path=file_path)
+    return MySQLChatMessageHistory(session_id)
 
 
-def _get_recent_messages(history: FileChatMessageHistory, k: int) -> list:
+def _get_recent_messages(history: MySQLChatMessageHistory, k: int) -> list:
     """从完整历史中取最近 k 轮对话作为上下文窗口。"""
     all_msgs = history.messages
     # 每轮 = 1 human + 1 ai = 2 条消息
@@ -72,7 +70,7 @@ def run_agent(query: str, session_id: str = "default") -> str:
             answer = msg.content
             break
 
-    # 持久化到文件
+    # 持久化到数据库
     history.add_user_message(query)
     history.add_ai_message(answer)
     return answer
@@ -119,29 +117,3 @@ def get_session_history(session_id: str) -> list:
     return messages
 
 
-def list_sessions() -> list:
-    """列出所有有历史记录的会话。"""
-    import glob
-    pattern = os.path.join(config.CHAT_HISTORY_DIR, "*.json")
-    sessions = []
-    for path in glob.glob(pattern):
-        session_id = os.path.splitext(os.path.basename(path))[0]
-        history = _get_history(session_id)
-        msgs = history.messages
-        # 用第一条用户消息作为标题
-        title = session_id
-        for msg in msgs:
-            if isinstance(msg, HumanMessage):
-                title = msg.content[:30] + ("..." if len(msg.content) > 30 else "")
-                break
-        sessions.append({"id": session_id, "title": title})
-    return sessions
-
-
-def delete_session(session_id: str) -> bool:
-    """删除指定会话的历史记录文件。"""
-    file_path = os.path.join(config.CHAT_HISTORY_DIR, f"{session_id}.json")
-    if os.path.exists(file_path):
-        os.remove(file_path)
-        return True
-    return False
