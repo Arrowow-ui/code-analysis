@@ -1,5 +1,5 @@
 # 阶段1：构建前端
-FROM node:18-alpine AS frontend
+FROM node:22-alpine AS frontend
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -29,7 +29,7 @@ COPY vectorstore/ ./vectorstore/
 COPY --from=frontend /app/web/dist ./web/dist
 
 # 创建运行时目录
-RUN mkdir -p vectorstore/faiss_index uploads chat_history
+RUN mkdir -p vectorstore/faiss_index uploads
 
 EXPOSE 8000
 
