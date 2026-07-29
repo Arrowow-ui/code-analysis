@@ -12,3 +12,4 @@ web/dist/
 .kiro/
 CodeLens.zip
 
+generate_report.py
